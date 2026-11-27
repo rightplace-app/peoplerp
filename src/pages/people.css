@@ -1,0 +1,18 @@
+/* Match the surrounding pane dividers on the preview banner and SmartTable sections. */
+.comp-applet-root > .border-b:has(+ .comp-applet-root__content .page-people),
+.page-people .smart-table > .border-b,
+.page-people .smart-table > .border-t,
+.page-people .smart-table > .border-t > .border-t {
+  border-color: var(--header-border);
+}
+
+/* Mounted Applet surfaces are positioned absolutely inside the Settings card. */
+.comp-applet-settings-detail:has(.comp-people-settings) {
+  height: clamp(260px, 54vh, 480px);
+}
+
+/* SmartTable's cells and scroll surface use the card token by default. */
+.page-people .smart-table {
+  --card: var(--background);
+  --card-foreground: var(--foreground);
+}

@@ -1,0 +1,13 @@
+{
+  "title": "People",
+  "status": "ready",
+  "demoData": false,
+  "docs": [
+    {
+      "id": "getting-started",
+      "title": "Add and use People",
+      "file": "docs/getting-started.md"
+    }
+  ],
+  "videos": []
+}
