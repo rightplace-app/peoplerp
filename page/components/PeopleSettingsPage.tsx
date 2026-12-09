@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, LoadingSpinner, SegmentedToggle } from "@rightplace/ui";
-import { useAppletCtx } from "@rightplace/applet-host-compat/compat/appletCtx";
+import { useAppletCtx } from "../compat/appletCtx.js";
 import { usePeopleDirectory, peopleSyncStatus } from "../hooks/usePeopleDirectory.js";
 import { loadSettingsCategory, saveSettingsCategory, type SettingsCategory } from "../lib/peopleStore.js";
 import SourcesSettings from "./SourcesSettings.js";

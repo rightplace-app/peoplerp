@@ -7,4 +7,4 @@ export type { MountReturn } from "./mount.js";
 export { default as PeoplePage } from "./pages/PeoplePage.js";
 
 // Re-export the bundle-local context provider for older Core route wrappers.
-export { AppletCtxProvider } from "@rightplace/applet-host-compat/compat/appletCtx";
+export { AppletCtxProvider } from "./compat/appletCtx.js";

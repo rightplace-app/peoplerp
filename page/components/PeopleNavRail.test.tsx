@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { flushAppletUiState, type AppletCtx } from "@rightplace/applet-sdk/v2";
-import { AppletCtxProvider } from "@rightplace/applet-host-compat/compat/appletCtx";
+import { AppletCtxProvider } from "../compat/appletCtx.js";
 import PeopleNavRail from "./PeopleNavRail.js";
 
 it("saves the resized category width and restores it in a fresh People mount", async () => {

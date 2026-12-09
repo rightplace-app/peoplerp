@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "id": "@rightplace/people",
-  "version": "0.15.5",
+  "version": "0.16.0",
   "package": {
     "sdkVersion": "^0.1.0",
     "minHostVersion": "1.0.0-rc.20",
@@ -38,7 +38,8 @@
     "methods:invoke",
     "native:capabilities",
     "knowledge:read",
-    "applet:state"
+    "applet:state",
+    "media:read"
   ],
   "providers": [
     {

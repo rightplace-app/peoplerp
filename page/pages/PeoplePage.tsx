@@ -12,7 +12,7 @@ import {
   useToast,
   type ContextMenuItem,
 } from "@rightplace/ui";
-import { useAppletCtx } from "@rightplace/applet-host-compat/compat/appletCtx";
+import { useAppletCtx } from "../compat/appletCtx.js";
 import PersonAvatar from "../components/PersonAvatar.js";
 import type { Person, PeopleList, NoteEntry, Task } from "../types.js";
 import {

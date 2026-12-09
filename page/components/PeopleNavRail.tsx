@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { List, Pencil, Plus, Trash2, UsersRound } from "lucide-react";
 import { ContextMenu, ResizeHandle, useResize, type ContextMenuState } from "@rightplace/ui";
 import { useAppletUiState } from "@rightplace/applet-sdk/v2";
-import { useAppletCtx } from "@rightplace/applet-host-compat/compat/appletCtx";
+import { useAppletCtx } from "../compat/appletCtx.js";
 import type { PeopleList } from "../types.js";
 import { ListIcon } from "./ListPick.js";
 

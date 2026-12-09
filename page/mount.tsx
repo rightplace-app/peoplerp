@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { Provider } from "jotai";
 import { ConfirmProvider, ToastProvider } from "@rightplace/ui";
 import { flushAppletUiState, type AppletCtx } from "@rightplace/applet-sdk/v2";
-import { AppletCtxProvider } from "@rightplace/applet-host-compat/compat/appletCtx";
+import { AppletCtxProvider } from "./compat/appletCtx.js";
 import PeoplePage from "./pages/PeoplePage.js";
 import PeopleSettingsPage from "./components/PeopleSettingsPage.js";
 

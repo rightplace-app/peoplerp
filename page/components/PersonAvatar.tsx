@@ -3,7 +3,7 @@
 // Only data: URLs are used directly — synced remote avatar URLs would trip the
 // applet CSP, so those defer to the gravatar path.
 
-import { CachedAvatar } from "@/components/CachedAvatar";
+import { CachedAvatar } from "./CachedAvatar.js";
 
 export interface PersonAvatarProps {
   avatarUrl?: string | null;

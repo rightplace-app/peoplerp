@@ -1,15 +1,8 @@
 import { useState, useEffect } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { convertFileSrc } from "@tauri-apps/api/core";
-import { isAppletBrowserMode } from "@rightplace/applet-host-compat/host-invoke";
-import { md5hex } from "@/lib/emailUtils";
-import { getAvatarStyle, senderInitials } from "@/lib/emailUtils";
-
-interface AvatarResult {
-  exists: boolean;
-  path: string | null;
-  cached: boolean;
-}
+import type { AppletCtx } from "@rightplace/applet-sdk/v2";
+import { useMaybeAppletCtx } from "../compat/appletCtx.js";
+import { md5hex } from "../lib/emailUtils.js";
+import { getAvatarStyle, senderInitials } from "../lib/emailUtils.js";
 
 interface CachedEntry {
   exists: boolean;
@@ -26,15 +19,17 @@ const memCache = new Map<string, CachedEntry>();
 // Inflight dedup — prevents parallel fetches for same hash
 const inflight = new Map<string, Promise<CachedEntry>>();
 
-async function fetchAvatar(emailHash: string, size: number): Promise<CachedEntry> {
+async function fetchAvatar(ctx: AppletCtx | null, emailHash: string, size: number): Promise<CachedEntry> {
   const cached = memCache.get(emailHash);
   if (cached) return cached;
 
   const existing = inflight.get(emailHash);
   if (existing) return existing;
 
-  // A browser tab has no Core avatar cache; show initials there.
-  if (isAppletBrowserMode()) {
+  // Core's avatar cache is reached through `ctx.sdk.avatars` (scope
+  // `media:read`); without it (a browser tab, an older Core) show initials.
+  const avatars = ctx?.sdk?.avatars;
+  if (!avatars) {
     const entry: CachedEntry = { exists: false, assetUrl: null };
     memCache.set(emailHash, entry);
     return entry;
@@ -42,13 +37,10 @@ async function fetchAvatar(emailHash: string, size: number): Promise<CachedEntry
 
   const promise = (async () => {
     try {
-      const result = await invoke<AvatarResult>("cmd_fetch_gravatar", {
-        emailHash,
-        size,
-      });
+      const result = await avatars.gravatar(emailHash, size);
       const entry: CachedEntry = {
         exists: result.exists,
-        assetUrl: result.path ? convertFileSrc(result.path) : null,
+        assetUrl: result.url,
       };
       memCache.set(emailHash, entry);
       return entry;
@@ -71,6 +63,7 @@ interface CachedAvatarProps {
 }
 
 export function CachedAvatar({ email, name, size = 24, className, shape = "circle" }: CachedAvatarProps) {
+  const ctx = useMaybeAppletCtx();
   const [entry, setEntry] = useState<CachedEntry | null>(() => {
     if (!email) return null;
     const hash = md5hex(email.trim().toLowerCase());
@@ -89,11 +82,11 @@ export function CachedAvatar({ email, name, size = 24, className, shape = "circl
       return;
     }
     let cancelled = false;
-    fetchAvatar(hash, GRAVATAR_FETCH_PX).then((e) => {
+    fetchAvatar(ctx, hash, GRAVATAR_FETCH_PX).then((e) => {
       if (!cancelled) setEntry(e);
     });
     return () => { cancelled = true; };
-  }, [email]);
+  }, [email, ctx]);
 
   const initials = senderInitials(name, email);
   const style = getAvatarStyle(email);
