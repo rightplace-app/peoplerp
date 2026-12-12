@@ -1,7 +1,8 @@
 // Inline email reader — renders inside the person editor area (replacing the
 // former ThreadModal). A "Back" button returns to the person view. Reply /
-// Reply All / Forward open the SAME native composer the Mail app uses, via the
-// @rightplace/email.openCompose method (reusing cmd_open_compose_window).
+// Reply All / Forward call @rightplace/email.openCompose, which answers the Email
+// Resource holding the account and opens its composer there; this page then
+// opens that Resource's tab (the desktop compose window was retired 2026-12-11).
 //
 // The reader component in the email applet (EmailMessageViewer, ~3.5k lines) is
 // a HOST component bound to @tauri-apps + host stores and can't be imported
@@ -113,11 +114,14 @@ export default function PersonEmailReader({ ctx, threadId, messageId, accountId,
     if (composing) return;
     setComposing(true);
     try {
-      await callMethod(ctx, "@rightplace/email.openCompose", {
+      const opened = await callMethod<{ resourceId?: string | null } | null>(ctx, "@rightplace/email.openCompose", {
         accountId,
         mode,
         replyToId: targetMessageId,
       });
+      if (opened?.resourceId) {
+        await ctx.sdk.workspaces?.openResource?.({ resourceId: opened.resourceId, appletId: "@rightplace/email" });
+      }
     } catch (e) {
       toast({ title: "Couldn't open the composer", message: String(e), severity: "error" });
     } finally {

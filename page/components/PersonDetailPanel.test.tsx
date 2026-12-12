@@ -5,6 +5,14 @@ import type { AppletCtx } from "@rightplace/applet-sdk/v2";
 import { mount } from "../mount.js";
 import type { Person } from "../types.js";
 
+/** The other Applets' methods as the page reaches them: through People's own `callSource`. */
+function viaCallSource(sources: Record<string, (params: unknown) => unknown>) {
+  return {
+    "@rightplace/people.callSource": async ({ method, params }: { method: string; params: unknown }) => sources[method](params),
+  };
+}
+
+
 // SmartTable reports focus on the first click and deduplicates a second click
 // on the same cell. The actual cell exposes its row key on the DOM element.
 vi.mock("@rightplace/smart-table", () => ({
@@ -64,7 +72,7 @@ async function openApplet(container: HTMLDivElement, { readOnly = false } = {}) 
     return true;
   });
   const ctx = {
-    methods: {
+    methods: viaCallSource({
       "@rightplace/email.listAccounts": async () => [{ id: 1, email: "mailbox@example.invalid" }],
       "@rightplace/email.search": async () => [{
         id: 12,
@@ -72,7 +80,7 @@ async function openApplet(container: HTMLDivElement, { readOnly = false } = {}) 
         subject: "Project update",
         from_address: "avery@example.invalid",
       }],
-    },
+    }),
     sdk: {
       appletState: {
         get: async ({ scopeKey }: { scopeKey: string }) => data[scopeKey] ?? null,

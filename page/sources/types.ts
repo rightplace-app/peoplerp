@@ -48,9 +48,11 @@ export interface SourceAdapter {
 }
 
 /**
- * Call another applet's method from this frontend applet. Valid because the
- * People manifest declares the target methods' scopes (email:read /
- * resources:read). Throws if the target applet isn't installed.
+ * Call another applet's method from this frontend applet. A framed page may call
+ * only People's own methods, so the call goes through `@rightplace/people.callSource`,
+ * which forwards `name` and `args` unchanged to a method declared in the manifest's
+ * `uses` (scopes email:read / projectDb:read / resources:read). Throws if the target
+ * applet isn't installed.
  */
 export async function callMethod<T = unknown>(
   ctx: AppletCtx,
@@ -60,11 +62,11 @@ export async function callMethod<T = unknown>(
   const methods = ctx.methods as unknown as
     | Record<string, ((a: unknown) => Promise<unknown>) | undefined>
     | undefined;
-  const fn = methods?.[name];
+  const fn = methods?.["@rightplace/people.callSource"];
   if (typeof fn !== "function") {
     throw new Error(`${name} unavailable (source applet not installed?)`);
   }
-  return (await fn(args)) as T;
+  return (await fn({ method: name, params: args })) as T;
 }
 
 interface RawResource {

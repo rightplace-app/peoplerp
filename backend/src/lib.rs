@@ -13,11 +13,43 @@ use serde_json::{json, Map, Value};
 
 rp_applet_guest::methods! {
     extractKnowledge => extract_knowledge,
+    callSource => call_source,
 }
 
 const APPLET_ID: &str = "@rightplace/people";
 
 type R = Result<Value, MethodError>;
+
+/// The other Applets' methods the page reads (`page/sources/types.ts` `callMethod` call
+/// sites), each declared in `applet.json` `uses`. A framed page may call only its own
+/// methods, so it reaches these through `callSource`.
+const SOURCE_METHODS: [&str; 14] = [
+    "@rightplace/email.listAccounts",
+    "@rightplace/email.listContacts",
+    "@rightplace/email.search",
+    "@rightplace/email.getThread",
+    "@rightplace/email.listMessages",
+    "@rightplace/email.get",
+    "@rightplace/email.getBody",
+    "@rightplace/email.openCompose",
+    "@rightplace/bulk-email.listCategories",
+    "@rightplace/bulk-email.listSubscribers",
+    "@rightplace/shopify-customers.listCustomers",
+    "@rightplace/wp-core.wpContentList",
+    "@rightplace/wp-surecart.listCustomers",
+    "@rightplace/wp-users.listUsers",
+];
+
+/// `callSource { method, params }`: calls one of `SOURCE_METHODS` with `params` unchanged
+/// (`methods.invoke`) and returns its result unchanged.
+fn call_source(ctx: &Ctx, request: Value) -> R {
+    let method = request.get("method").and_then(Value::as_str).ok_or_else(|| MethodError::invalid("method is required"))?;
+    if !SOURCE_METHODS.contains(&method) {
+        return Err(MethodError::invalid(format!("{method} is not a People source method")));
+    }
+    let params = request.get("params").cloned().unwrap_or(Value::Null);
+    Ok(ctx.op("methods.invoke", json!({ "name": method, "params": params }))?)
+}
 
 /// JavaScript `String.prototype.trim` whitespace (differs from Rust's `trim`
 /// on U+FEFF and U+0085).
@@ -208,6 +240,32 @@ mod tests {
             Ok(blob.map(|v| Value::String(v.to_string())).unwrap_or(Value::Null))
         });
         calls
+    }
+
+    #[test]
+    fn call_source_forwards_a_listed_method_unchanged() {
+        let calls: Calls = Rc::default();
+        let log = calls.clone();
+        testing::set_op_handler(move |name, params| {
+            log.borrow_mut().push((name.to_owned(), params.clone()));
+            Ok(json!([{ "id": 1 }]))
+        });
+        let out = call_source(&ctx(), json!({ "method": "@rightplace/email.listAccounts", "params": { "a": 1 } })).unwrap();
+        assert_eq!(out, json!([{ "id": 1 }]));
+        assert_eq!(calls.borrow()[0], ("methods.invoke".to_owned(), json!({ "name": "@rightplace/email.listAccounts", "params": { "a": 1 } })));
+    }
+
+    #[test]
+    fn call_source_refuses_an_unlisted_method() {
+        let calls: Calls = Rc::default();
+        let log = calls.clone();
+        testing::set_op_handler(move |name, params| {
+            log.borrow_mut().push((name.to_owned(), params.clone()));
+            Ok(Value::Null)
+        });
+        assert!(call_source(&ctx(), json!({ "method": "@rightplace/email.send", "params": {} })).is_err());
+        assert!(call_source(&ctx(), json!({})).is_err());
+        assert!(calls.borrow().is_empty());
     }
 
     fn req(operation: &str, params: Value) -> Value {

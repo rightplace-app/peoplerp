@@ -7,6 +7,14 @@ import { Modal } from "@rightplace/ui";
 import { usePeopleDirectory } from "../hooks/usePeopleDirectory.js";
 import { mount } from "../mount.js";
 
+/** The other Applets' methods as the page reaches them: through People's own `callSource`. */
+function viaCallSource(sources: Record<string, (params: unknown) => unknown>) {
+  return {
+    "@rightplace/people.callSource": async ({ method, params }: { method: string; params: unknown }) => sources[method](params),
+  };
+}
+
+
 // The settings mount must not render the directory grid.
 vi.mock("@rightplace/smart-table", () => ({ SmartTable: () => { throw new Error("Unexpected grid mount"); } }));
 
@@ -38,10 +46,10 @@ it("renders separate settings sections and makes their changes visible to a moun
   ]);
   const settingsCtx = {
     sdk: { appletState },
-    methods: {
+    methods: viaCallSource({
       "@rightplace/email.listAccounts": async () => [{ id: 7, email: "account@example.test" }],
       "@rightplace/email.listContacts": listContacts,
-    },
+    }),
   } as unknown as AppletCtx;
   const directoryCtx = { sdk: { appletState } } as unknown as AppletCtx;
   function DirectoryProbe() {

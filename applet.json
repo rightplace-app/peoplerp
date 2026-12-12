@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "id": "@rightplace/people",
-  "version": "0.16.0",
+  "version": "0.16.1",
   "package": {
     "sdkVersion": "^0.1.0",
     "minHostVersion": "1.0.0-rc.20",
@@ -39,7 +39,16 @@
     "native:capabilities",
     "knowledge:read",
     "applet:state",
-    "media:read"
+    "media:read",
+    "places:write"
+  ],
+  "uses": [
+    { "applet": "@rightplace/email", "methods": ["listAccounts", "listContacts", "search", "getThread", "listMessages", "get", "getBody", "openCompose"] },
+    { "applet": "@rightplace/bulk-email", "methods": ["listCategories", "listSubscribers"] },
+    { "applet": "@rightplace/shopify-customers", "methods": ["listCustomers"] },
+    { "applet": "@rightplace/wp-core", "methods": ["wpContentList"] },
+    { "applet": "@rightplace/wp-surecart", "methods": ["listCustomers"] },
+    { "applet": "@rightplace/wp-users", "methods": ["listUsers"] }
   ],
   "providers": [
     {
@@ -75,6 +84,10 @@
     {
       "id": "search",
       "label": "Search"
+    },
+    {
+      "id": "sources",
+      "label": "Sources"
     }
   ],
   "methods": [
@@ -111,6 +124,28 @@
       "tags": [
         "safety:write",
         "kind:action"
+      ]
+    },
+    {
+      "name": "@rightplace/people.callSource",
+      "category": "sources",
+      "permission": "resources:read",
+      "defaultEnabled": true,
+      "description": "Calls one of the other Applets' methods the People page reads (email accounts, contacts and threads; bulk email; Shopify, SureCart and WordPress users) with its params unchanged. Each is declared in uses.",
+      "handler": "backend",
+      "paramsSchema": {
+        "type": "object",
+        "properties": {
+          "method": { "type": "string" },
+          "params": {}
+        },
+        "required": ["method"],
+        "additionalProperties": false
+      },
+      "returnsSchema": {},
+      "tags": [
+        "kind:action",
+        "safety:read-only"
       ]
     }
   ],

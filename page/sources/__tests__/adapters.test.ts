@@ -21,8 +21,12 @@ describe("People source adapters", () => {
       .fn()
       .mockResolvedValueOnce(firstPage)
       .mockResolvedValueOnce(secondPage);
+    const callSource = vi.fn(({ method, params }: { method: string; params: unknown }) => {
+      expect(method).toBe("@rightplace/email.listContacts");
+      return listContacts(params);
+    });
     const ctx = {
-      methods: { "@rightplace/email.listContacts": listContacts },
+      methods: { "@rightplace/people.callSource": callSource },
     } as never;
 
     const records = await emailAdapter.fetch(ctx, "7");
