@@ -48,7 +48,52 @@ fn call_source(ctx: &Ctx, request: Value) -> R {
         return Err(MethodError::invalid(format!("{method} is not a People source method")));
     }
     let params = request.get("params").cloned().unwrap_or(Value::Null);
+    if method.starts_with(EMAIL) && method != "@rightplace/email.openCompose" {
+        return email_source(ctx, method, params);
+    }
     Ok(ctx.op("methods.invoke", json!({ "name": method, "params": params }))?)
+}
+
+const EMAIL: &str = "@rightplace/email.";
+
+/// An Email method runs for one Email Applet and reaches only its accounts
+/// (2026-12-21), while a person's mail may be in any of them. Account lists are
+/// joined; any other call goes to the Email Applet whose account or message
+/// the params name: the first that does not answer "not mine".
+fn email_source(ctx: &Ctx, method: &str, params: Value) -> R {
+    let applets = ctx.op("resources.listByType", json!({ "resourceType": "email" }))?;
+    let applets: Vec<&str> = applets.as_array().into_iter().flatten().filter_map(|r| r["id"].as_str()).collect();
+    let call = |resource_id: &str| {
+        let mut params = if params.is_object() { params.clone() } else { json!({}) };
+        params["resourceId"] = json!(resource_id);
+        ctx.op("methods.invoke", json!({ "name": method, "params": params }))
+    };
+    if method == "@rightplace/email.listAccounts" {
+        let mut accounts: Vec<Value> = Vec::new();
+        for id in applets {
+            for account in call(id)?.as_array().into_iter().flatten() {
+                if !accounts.iter().any(|a| a["id"] == account["id"]) {
+                    accounts.push(account.clone());
+                }
+            }
+        }
+        return Ok(Value::Array(accounts));
+    }
+    let mut refusal = MethodError::coded("EMAIL_NOT_IN_ACCOUNT", "No Email Applet on this device holds this account or message.");
+    for id in applets {
+        match call(id) {
+            Ok(result) => return Ok(result),
+            Err(error) => {
+                let error = MethodError::from(error);
+                let text = format!("{} {}", error.code.as_deref().unwrap_or(""), error.message);
+                if !text.contains("EMAIL_NOT_IN_ACCOUNT") && !text.contains("EMAIL_NOT_CONNECTED") && !text.contains("does not belong to this Email Applet") {
+                    return Err(error);
+                }
+                refusal = error;
+            }
+        }
+    }
+    Err(refusal)
 }
 
 /// JavaScript `String.prototype.trim` whitespace (differs from Rust's `trim`
@@ -250,9 +295,43 @@ mod tests {
             log.borrow_mut().push((name.to_owned(), params.clone()));
             Ok(json!([{ "id": 1 }]))
         });
-        let out = call_source(&ctx(), json!({ "method": "@rightplace/email.listAccounts", "params": { "a": 1 } })).unwrap();
+        let out = call_source(&ctx(), json!({ "method": "@rightplace/wp-users.listUsers", "params": { "a": 1 } })).unwrap();
         assert_eq!(out, json!([{ "id": 1 }]));
-        assert_eq!(calls.borrow()[0], ("methods.invoke".to_owned(), json!({ "name": "@rightplace/email.listAccounts", "params": { "a": 1 } })));
+        assert_eq!(calls.borrow()[0], ("methods.invoke".to_owned(), json!({ "name": "@rightplace/wp-users.listUsers", "params": { "a": 1 } })));
+    }
+
+    /// Two Email Applets: `e1` holds account 1, `e2` account 2.
+    fn serve_email() -> Calls {
+        let calls: Calls = Rc::default();
+        let log = calls.clone();
+        testing::set_op_handler(move |name, params| {
+            log.borrow_mut().push((name.to_owned(), params.clone()));
+            if name == "resources.listByType" {
+                return Ok(json!([{ "id": "e1" }, { "id": "e2" }]));
+            }
+            let mine = if params["params"]["resourceId"] == "e1" { 1 } else { 2 };
+            if params["name"] == "@rightplace/email.listAccounts" {
+                return Ok(json!([{ "id": mine }]));
+            }
+            match params["params"]["accountId"].as_i64() {
+                Some(id) if id == mine => Ok(json!({ "from": params["params"]["resourceId"] })),
+                Some(0) => Err(("failed".into(), "Database error".into())),
+                _ => Err(("EMAIL_NOT_IN_ACCOUNT".into(), "not mine".into())),
+            }
+        });
+        calls
+    }
+
+    #[test]
+    fn email_calls_go_to_the_applet_that_holds_the_account() {
+        serve_email();
+        let ask = |verb: &str, params: Value| call_source(&ctx(), json!({ "method": format!("@rightplace/email.{verb}"), "params": params }));
+        assert_eq!(ask("listAccounts", json!({})).unwrap(), json!([{ "id": 1 }, { "id": 2 }]));
+        assert_eq!(ask("search", json!({ "accountId": 2 })).unwrap(), json!({ "from": "e2" }));
+        assert_eq!(ask("search", json!({ "accountId": 7 })).unwrap_err().code.as_deref(), Some("EMAIL_NOT_IN_ACCOUNT"));
+        let calls = serve_email();
+        assert_eq!(ask("search", json!({ "accountId": 0 })).unwrap_err().message, "Database error");
+        assert_eq!(calls.borrow().len(), 2, "a real failure is not asked of the next Applet");
     }
 
     #[test]
