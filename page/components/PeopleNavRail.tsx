@@ -1,10 +1,11 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { List, Pencil, Plus, Trash2, UsersRound } from "lucide-react";
-import { ContextMenu, ResizeHandle, useResize, type ContextMenuState } from "@rightplace/ui";
-import { useAppletUiState } from "@rightplace/applet-sdk/v2";
+import { ContextMenu, ResizeHandle, useResize, type ContextMenuItem, type ContextMenuState } from "@rightplace/ui";
+import { useAppletUiState, useSidebarHost, type SidebarAction, type SidebarHostMenuPresenter } from "@rightplace/applet-sdk/v2";
 import { useAppletCtx } from "../compat/appletCtx.js";
 import type { PeopleList } from "../types.js";
 import { ListIcon } from "./ListPick.js";
+import { buildPeopleSidebarModel, LISTS_SECTION, NEW_LIST_ACTION } from "../lib/people-host-sidebar.js";
 
 const DEFAULT_WIDTH = 220;
 const MIN_WIDTH = 160;
@@ -52,7 +53,35 @@ function NavItem(props: {
   );
 }
 
+/** The People menu: in the app's left sidebar, or as a column where the host shows none. */
 export default function PeopleNavRail(props: PeopleNavRailProps) {
+  const ctx = useAppletCtx();
+  const { view, lists, peopleCount, canEdit, onSelectView, onCreateList } = props;
+  const model = useMemo(
+    () => buildPeopleSidebarModel({ view, lists, peopleCount, canEdit }),
+    [view, lists, peopleCount, canEdit],
+  );
+
+  const listMenuItems = (list: PeopleList): ContextMenuItem[] => [
+    { label: "Edit list", icon: Pencil, onAction: () => props.onEditList(list) },
+    { label: "Delete", icon: Trash2, danger: true, onAction: () => props.onDeleteList(list) },
+  ];
+
+  const onSidebarAction = (action: SidebarAction, host: SidebarHostMenuPresenter) => {
+    if (action.type === "select") onSelectView(action.id);
+    else if (action.type === "sectionAction" && action.sectionId === LISTS_SECTION && action.id === NEW_LIST_ACTION) {
+      if (canEdit) onCreateList();
+    } else if (action.type === "contextMenu" && canEdit) {
+      const list = lists.find((entry) => `list:${entry.id}` === action.id);
+      if (list) host.presentMenu(action.token, listMenuItems(list));
+    }
+  };
+
+  const { hostSidebar } = useSidebarHost({ ctx, model, onAction: onSidebarAction });
+  return hostSidebar ? null : <PeopleNavColumn {...props} listMenuItems={listMenuItems} />;
+}
+
+function PeopleNavColumn(props: PeopleNavRailProps & { listMenuItems: (list: PeopleList) => ContextMenuItem[] }) {
   const ctx = useAppletCtx();
   const railId = useId();
   const railRef = useRef<HTMLElement>(null);
@@ -113,10 +142,7 @@ export default function PeopleNavRail(props: PeopleNavRailProps) {
     setContextMenu({
       x: event.clientX,
       y: event.clientY,
-      items: [
-        { label: "Edit list", icon: Pencil, onAction: () => props.onEditList(list) },
-        { label: "Delete", icon: Trash2, danger: true, onAction: () => props.onDeleteList(list) },
-      ],
+      items: props.listMenuItems(list),
     });
   };
 

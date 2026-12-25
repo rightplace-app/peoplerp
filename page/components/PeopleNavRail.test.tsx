@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { flushAppletUiState, type AppletCtx } from "@rightplace/applet-sdk/v2";
+import { flushAppletUiState, type AppletCtx, type SidebarAction } from "@rightplace/applet-sdk/v2";
 import { AppletCtxProvider } from "../compat/appletCtx.js";
 import PeopleNavRail from "./PeopleNavRail.js";
 
@@ -59,7 +59,7 @@ it("saves the resized category width and restores it in a fresh People mount", a
   const rail = () => container.querySelector("aside")!;
   const handle = () => document.querySelector('[role="separator"]')!;
   const mouse = (target: EventTarget, type: string, clientX: number) => {
-    act(() => { target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX })); });
+    act(() => { target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, buttons: type === "mouseup" ? 0 : 1 })); });
   };
 
   try {
@@ -95,6 +95,58 @@ it("saves the resized category width and restores it in a fresh People mount", a
     if (root) act(() => root?.unmount());
     container.remove();
     document.getElementById("above-mask-layer")?.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("puts the menu in the app's left sidebar and draws no column there", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("ResizeObserver", class {
+    observe() {}
+    disconnect() {}
+  });
+  const container = document.createElement("div");
+  document.body.append(container);
+  let send: (action: SidebarAction) => void = () => {};
+  const setSidebar = vi.fn(async () => true);
+  const openSidebarMenu = vi.fn(async (_token: string, _items: { id?: string; label?: string }[]) => {});
+  const ctx = {
+    sdk: {
+      appletState: { get: async () => null, set: async () => {} },
+      workspaces: {
+        setSidebar,
+        openSidebarMenu,
+        onSidebarAction: (cb: typeof send) => { send = cb; return () => {}; },
+      },
+    },
+  } as unknown as AppletCtx;
+  const list = { id: "a", name: "Clients", icon: null, color: null, memberIds: [], createdAt: 0, updatedAt: 0 };
+  const calls = { onSelectView: vi.fn(), onCreateList: vi.fn(), onEditList: vi.fn(), onDeleteList: vi.fn() };
+  const root = createRoot(container);
+  try {
+    await act(async () => {
+      root.render(
+        <AppletCtxProvider value={ctx}>
+          <PeopleNavRail view="all" lists={[list]} peopleCount={1} canEdit {...calls} />
+        </AppletCtxProvider>,
+      );
+    });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
+    expect(setSidebar).toHaveBeenCalled();
+    expect(container.querySelector("aside")).toBeNull();
+
+    send({ type: "select", blockId: "lists", id: "list:a", ids: ["list:a"], modified: false });
+    expect(calls.onSelectView).toHaveBeenCalledWith("list:a");
+    send({ type: "sectionAction", sectionId: "people-lists", id: "new-list" });
+    expect(calls.onCreateList).toHaveBeenCalledTimes(1);
+    send({ type: "contextMenu", token: "t", blockId: "lists", id: "list:a", ids: ["list:a"] });
+    const [, items] = openSidebarMenu.mock.calls[0]!;
+    expect(items.map((item) => item.label)).toEqual(["Edit list", "Delete"]);
+    send({ type: "menuItem", token: "t", itemId: items[1]!.id! });
+    expect(calls.onDeleteList).toHaveBeenCalledWith(list);
+  } finally {
+    act(() => root.unmount());
+    container.remove();
     vi.unstubAllGlobals();
   }
 });
