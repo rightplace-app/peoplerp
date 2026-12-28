@@ -10,7 +10,6 @@ export interface PersonAvatarProps {
   email: string | null;
   name: string | null;
   size?: number;
-  shape?: "circle" | "square";
   className?: string;
 }
 
@@ -19,20 +18,18 @@ export default function PersonAvatar({
   email,
   name,
   size = 24,
-  shape = "circle",
   className,
 }: PersonAvatarProps) {
   const custom = avatarUrl && avatarUrl.startsWith("data:") ? avatarUrl : null;
   if (custom) {
-    const radius = shape === "square" ? "rounded-md" : "rounded-full";
     return (
       <img
         src={custom}
         alt={name ?? ""}
-        className={`comp-person-avatar shrink-0 ${radius} object-cover ${className ?? ""}`}
-        style={{ width: size, height: size }}
+        className={`comp-person-avatar shrink-0 object-cover ${className ?? ""}`}
+        style={{ width: size, height: size, borderRadius: Math.min(10, Math.round(size * 0.22)) }}
       />
     );
   }
-  return <CachedAvatar email={email} name={name} size={size} shape={shape} className={className} />;
+  return <CachedAvatar email={email} name={name} size={size} className={className} />;
 }

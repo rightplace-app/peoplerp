@@ -58,11 +58,9 @@ interface CachedAvatarProps {
   name: string | null;
   size?: number;
   className?: string;
-  /** Avatar outline. "circle" (default) or "square" (rounded corners). */
-  shape?: "circle" | "square";
 }
 
-export function CachedAvatar({ email, name, size = 24, className, shape = "circle" }: CachedAvatarProps) {
+export function CachedAvatar({ email, name, size = 24, className }: CachedAvatarProps) {
   const ctx = useMaybeAppletCtx();
   const [entry, setEntry] = useState<CachedEntry | null>(() => {
     if (!email) return null;
@@ -90,23 +88,24 @@ export function CachedAvatar({ email, name, size = 24, className, shape = "circl
 
   const initials = senderInitials(name, email);
   const style = getAvatarStyle(email);
-  const radius = shape === "square" ? "rounded-md" : "rounded-full";
+  // A person is a square with round corners, never a circle: that is an agent.
+  const borderRadius = Math.min(10, Math.round(size * 0.22));
 
   if (entry?.assetUrl) {
     return (
       <img
         src={entry.assetUrl}
         alt={initials}
-        className={`comp-cached-avatar shrink-0 ${radius} object-cover ${className ?? ""}`}
-        style={{ width: size, height: size }}
+        className={`comp-cached-avatar shrink-0 object-cover ${className ?? ""}`}
+        style={{ width: size, height: size, borderRadius }}
       />
     );
   }
 
   return (
     <div
-      className={`comp-cached-avatar comp-cached-avatar--initials shrink-0 ${radius} flex items-center justify-center font-medium select-none ${className ?? ""}`}
-      style={{ ...style, width: size, height: size, fontSize: size * 0.42 }}
+      className={`comp-cached-avatar comp-cached-avatar--initials shrink-0 flex items-center justify-center font-medium select-none ${className ?? ""}`}
+      style={{ ...style, width: size, height: size, borderRadius, fontSize: size * 0.42 }}
     >
       {initials}
     </div>

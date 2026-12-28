@@ -69,7 +69,6 @@ export default function PersonDetailPanel(props: PersonDetailPanelProps) {
             email={person?.primaryEmail ?? null}
             name={person?.name ?? null}
             size={26}
-            shape="square"
             className="comp-person-detail__avatar"
           />
           <h2 className="truncate font-semibold tracking-tight">

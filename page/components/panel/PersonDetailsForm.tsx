@@ -168,7 +168,7 @@ export default function PersonDetailsForm({
             onClick={() => fileRef.current?.click()}
             className="comp-person-details__avatar-btn group/av relative rounded-md"
           >
-            <PersonAvatar avatarUrl={avatarUrl} email={primaryEmail || null} name={name || null} size={64} shape="square" />
+            <PersonAvatar avatarUrl={avatarUrl} email={primaryEmail || null} name={name || null} size={64} />
             <span className="comp-person-details__avatar-overlay absolute inset-0 flex items-center justify-center rounded-md bg-black/45 opacity-0 group-hover/av:opacity-100">
               <Upload size={16} className="text-white" />
             </span>
