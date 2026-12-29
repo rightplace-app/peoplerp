@@ -160,5 +160,13 @@
   "frontend": {
     "entry": "dist/index.js",
     "mount": "mount"
-  }
+  },
+  "skills": [
+    {
+      "id": "handed-context",
+      "title": "What you can do with a handed item",
+      "description": "The short text an agent gets together with an rpid of this Applet. Read a fuller skill before acting.",
+      "path": "skills/handed-context.md"
+    }
+  ]
 }
